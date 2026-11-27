@@ -4,7 +4,12 @@ class AppConfig {
   static const String appName = 'ForáneoGO';
 
   static const String apiBaseUrl = String.fromEnvironment(
-    'API_BASE_URL',
+    'SUPABASE_URL',
+    defaultValue: '',
+  );
+
+  static const String supabaseKey = String.fromEnvironment(
+    'SUPABASE_KEY',
     defaultValue: '',
   );
 
