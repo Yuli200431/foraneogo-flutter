@@ -20,8 +20,8 @@ final class Empty<T> extends UiState<T> {
   const Empty();
 }
 
-final class Error<T> extends UiState<T> {
+final class Failure<T> extends UiState<T> {
   final String message;
 
-  const Error(this.message);
+  const Failure(this.message);
 }
