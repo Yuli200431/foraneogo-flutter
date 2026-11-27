@@ -14,6 +14,10 @@ class DioClient {
         connectTimeout: AppConfig.connectTimeout,
         receiveTimeout: AppConfig.receiveTimeout,
         sendTimeout: AppConfig.sendTimeout,
+
+        // Evitar redirecciones automáticas.
+        followRedirects: false,
+
         headers: {
           'Content-Type': 'application/json',
           'Accept': 'application/json',
