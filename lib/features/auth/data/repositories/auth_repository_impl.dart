@@ -1,18 +1,18 @@
-
 import '../../domain/entities/auth_user.dart';
 import '../../domain/repositories/auth_repository.dart';
 import '../models/auth_user_model.dart';
 import '../services/auth_remote_service.dart';
 import '../../../../core/storage/secure_storage.dart';
 
+import 'package:dio/dio.dart';
+
 class AuthRepositoryImpl implements AuthRepository {
   final AuthRemoteService _remoteService;
   final SecureStorage _secureStorage;
 
-  AuthRepositoryImpl(
-    this._remoteService,
-    this._secureStorage,
-  );
+  Future<AuthUser?>? _refreshInProgress;
+
+  AuthRepositoryImpl(this._remoteService, this._secureStorage);
 
   @override
   Future<AuthUser> signIn({
@@ -31,8 +31,13 @@ class AuthRepositoryImpl implements AuthRepository {
     final accessToken = response['access_token'] as String;
     final refreshToken = response['refresh_token'] as String;
 
-    await _secureStorage.saveAccessToken(accessToken);
-    await _secureStorage.saveRefreshToken(refreshToken);
+    try {
+      await _secureStorage.saveAccessToken(accessToken);
+      await _secureStorage.saveRefreshToken(refreshToken);
+    } catch (_) {
+      await _secureStorage.clearSession();
+      rethrow;
+    }
 
     return user;
   }
@@ -50,9 +55,7 @@ class AuthRepositoryImpl implements AuthRepository {
     final userData = response['user'];
     if (userData == null) return null;
 
-    return AuthUserModel.fromJson(
-      Map<String, dynamic>.from(userData as Map),
-    );
+    return AuthUserModel.fromJson(Map<String, dynamic>.from(userData as Map));
   }
 
   @override
@@ -70,26 +73,69 @@ class AuthRepositoryImpl implements AuthRepository {
   }
 
   @override
-  Future<AuthUser?> refreshSession() async {
+  Future<AuthUser?> refreshSession() {
+    final inProgress = _refreshInProgress;
+
+    if (inProgress != null) {
+      return inProgress;
+    }
+
+    final future = _performRefresh();
+    _refreshInProgress = future;
+
+    future.then(
+      (_) => _refreshInProgress = null,
+      onError: (Object error, StackTrace stackTrace) {
+        _refreshInProgress = null;
+      },
+    );
+
+    return future;
+  }
+
+  Future<AuthUser?> _performRefresh() async {
     final refreshToken = await _secureStorage.getRefreshToken();
 
     if (refreshToken == null || refreshToken.isEmpty) {
       return null;
     }
 
-    final response = await _remoteService.refreshSession(refreshToken);
+    Map<String, dynamic> response;
+
+    try {
+      response = await _remoteService.refreshSession(refreshToken);
+    } on DioException catch (error) {
+      final statusCode = error.response?.statusCode;
+
+      if (statusCode == 400 || statusCode == 401) {
+        await _secureStorage.clearSession();
+        return null;
+      }
+
+      rethrow;
+    }
+
+    final userData = response['user'];
+
+    if (userData is! Map) {
+      throw const FormatException(
+        'La respuesta de renovación no contiene un usuario válido.',
+      );
+    }
+
+    final user = AuthUserModel.fromJson(Map<String, dynamic>.from(userData));
 
     final accessToken = response['access_token'] as String;
     final newRefreshToken = response['refresh_token'] as String;
 
-    await _secureStorage.saveAccessToken(accessToken);
-    await _secureStorage.saveRefreshToken(newRefreshToken);
+    try {
+      await _secureStorage.saveAccessToken(accessToken);
+      await _secureStorage.saveRefreshToken(newRefreshToken);
+    } catch (_) {
+      await _secureStorage.clearSession();
+      rethrow;
+    }
 
-    final userData = response['user'];
-    if (userData == null) return null;
-
-    return AuthUserModel.fromJson(
-      Map<String, dynamic>.from(userData as Map),
-    );
+    return user;
   }
 }
