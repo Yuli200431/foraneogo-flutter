@@ -27,8 +27,8 @@ void main() {
       ),
     );
 
-    expect(find.text('ForáneoGO'), findsOneWidget);
-    expect(find.byType(MaterialApp), findsOneWidget);
+  expect(find.byType(MaterialApp), findsOneWidget);
+  expect(find.byType(CircularProgressIndicator), findsOneWidget);
   });
 
   testWidgets('Provider resuelve las ocho dependencias', (tester) async {
