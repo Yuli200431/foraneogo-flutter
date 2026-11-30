@@ -20,6 +20,12 @@ import '../../features/catalogo/domain/repositories/alojamiento_repository.dart'
 import '../../features/catalogo/data/repositories/sector_repository_impl.dart';
 import '../../features/catalogo/data/repositories/alojamiento_repository_impl.dart';
 
+import '../../features/auth/data/services/auth_remote_service.dart';
+import '../../features/auth/domain/repositories/auth_repository.dart';
+import '../../features/auth/data/repositories/auth_repository_impl.dart';
+
+import '../../features/auth/presentation/viewmodels/auth_view_model.dart';
+
 class AppProviders {
   AppProviders._();
 
@@ -75,8 +81,28 @@ class AppProviders {
           ),
         ),
 
+
         // 5. Dependencias de autenticación
-        // Pendiente
+        Provider<AuthRemoteService>(
+          create: (context) => AuthRemoteService(
+            context.read<ApiService>(),
+          ),
+        ),
+
+        Provider<AuthRepository>(
+          create: (context) => AuthRepositoryImpl(
+            context.read<AuthRemoteService>(),
+            context.read<SecureStorage>(),
+          ),
+        ),
+
+        // ViewModel de autenticación
+        ChangeNotifierProvider<AuthViewModel>(
+          lazy: false,
+          create: (context) => AuthViewModel(
+            context.read<AuthRepository>(),
+          )..restoreSession(),
+        ),
 
         // 6. ViewModels del catálogo
         // Pendiente

@@ -5,6 +5,10 @@ import 'core/config/app_config.dart';
 import 'core/di/app_providers.dart';
 import 'core/theme/app_theme.dart';
 
+import 'core/routing/app_router.dart';
+import 'features/auth/presentation/viewmodels/auth_view_model.dart';
+import 'package:go_router/go_router.dart';
+
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
 
@@ -18,16 +22,39 @@ void main() {
   );
 }
 
-class MyApp extends StatelessWidget {
+
+class MyApp extends StatefulWidget {
   const MyApp({super.key});
 
   @override
+  State<MyApp> createState() => _MyAppState();
+}
+
+class _MyAppState extends State<MyApp> {
+  late final AuthViewModel _authViewModel;
+  late final GoRouter _router;
+
+  @override
+  void initState() {
+    super.initState();
+
+    _authViewModel = context.read<AuthViewModel>();
+    _router = AppRouter.create(_authViewModel);
+  }
+
+  @override
+  void dispose() {
+    _router.dispose();
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
-    return MaterialApp(
+    return MaterialApp.router(
       title: AppConfig.appName,
       debugShowCheckedModeBanner: false,
       theme: AppTheme.lightTheme,
-      home: const Scaffold(body: Center(child: Text('ForáneoGO'))),
+      routerConfig: _router,
     );
   }
 }
