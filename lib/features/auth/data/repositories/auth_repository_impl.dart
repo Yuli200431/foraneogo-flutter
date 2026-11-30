@@ -107,11 +107,24 @@ class AuthRepositoryImpl implements AuthRepository {
     } on DioException catch (error) {
       final statusCode = error.response?.statusCode;
 
-      if (statusCode == 400 || statusCode == 401) {
+      final responseData = error.response?.data;
+
+      final errorCode = responseData is Map
+          ? (responseData['error_code'] ?? responseData['code'])
+          : null;
+
+      const invalidSessionCodes = {
+        'refresh_token_not_found',
+        'refresh_token_already_used',
+        'session_not_found',
+        'session_expired',
+      };
+
+      if ((statusCode == 400 || statusCode == 401) &&
+          invalidSessionCodes.contains(errorCode)) {
         await _secureStorage.clearSession();
         return null;
       }
-
       rethrow;
     }
 
