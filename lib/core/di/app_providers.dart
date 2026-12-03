@@ -25,89 +25,78 @@ import '../../features/auth/domain/repositories/auth_repository.dart';
 import '../../features/auth/data/repositories/auth_repository_impl.dart';
 
 import '../../features/auth/presentation/viewmodels/auth_view_model.dart';
+import '../../features/catalogo/presentation/viewmodels/alojamiento_view_model.dart';
+import '../../features/catalogo/presentation/viewmodels/sector_view_model.dart';
 
 class AppProviders {
   AppProviders._();
 
   static List<SingleChildWidget> get providers => [
-        // 1. Almacenamiento seguro
-        Provider<FlutterSecureStorage>(
-          create: (_) => const FlutterSecureStorage(),
-        ),
+    // 1. Almacenamiento seguro
+    Provider<FlutterSecureStorage>(create: (_) => const FlutterSecureStorage()),
 
-        Provider<SecureStorage>(
-          create: (context) => SecureStorage(
-            context.read<FlutterSecureStorage>(),
-          ),
-        ),
+    Provider<SecureStorage>(
+      create: (context) => SecureStorage(context.read<FlutterSecureStorage>()),
+    ),
 
-        // 2. Comunicación HTTP
-        Provider<Dio>(
-          create: (context) => DioClient.create(
-            context.read<SecureStorage>(),
-          ),
-          dispose: (_, dio) => dio.close(),
-        ),
+    // 2. Comunicación HTTP
+    Provider<Dio>(
+      create: (context) => DioClient.create(context.read<SecureStorage>()),
+      dispose: (_, dio) => dio.close(),
+    ),
 
-        Provider<ApiService>(
-          create: (context) => ApiService(
-            context.read<Dio>(),
-          ),
-        ),
+    Provider<ApiService>(create: (context) => ApiService(context.read<Dio>())),
 
-        // 3. Servicios remotos del catálogo
-        Provider<SectorRemoteService>(
-          create: (context) => SectorRemoteService(
-            context.read<ApiService>(),
-          ),
-        ),
+    // 3. Servicios remotos del catálogo
+    Provider<SectorRemoteService>(
+      create: (context) => SectorRemoteService(context.read<ApiService>()),
+    ),
 
-        Provider<AlojamientoRemoteService>(
-          create: (context) => AlojamientoRemoteService(
-            context.read<ApiService>(),
-          ),
-        ),
+    Provider<AlojamientoRemoteService>(
+      create: (context) => AlojamientoRemoteService(context.read<ApiService>()),
+    ),
 
-        // 4. Repositorios del catálogo
-        Provider<SectorRepository>(
-          create: (context) => SectorRepositoryImpl(
-            context.read<SectorRemoteService>(),
-          ),
-        ),
+    // 4. Repositorios del catálogo
+    Provider<SectorRepository>(
+      create: (context) =>
+          SectorRepositoryImpl(context.read<SectorRemoteService>()),
+    ),
 
-        Provider<AlojamientoRepository>(
-          create: (context) => AlojamientoRepositoryImpl(
-            context.read<AlojamientoRemoteService>(),
-          ),
-        ),
+    Provider<AlojamientoRepository>(
+      create: (context) =>
+          AlojamientoRepositoryImpl(context.read<AlojamientoRemoteService>()),
+    ),
 
+    // 5. Dependencias de autenticación
+    Provider<AuthRemoteService>(
+      create: (context) => AuthRemoteService(context.read<ApiService>()),
+    ),
 
-        // 5. Dependencias de autenticación
-        Provider<AuthRemoteService>(
-          create: (context) => AuthRemoteService(
-            context.read<ApiService>(),
-          ),
-        ),
+    Provider<AuthRepository>(
+      create: (context) => AuthRepositoryImpl(
+        context.read<AuthRemoteService>(),
+        context.read<SecureStorage>(),
+      ),
+    ),
 
-        Provider<AuthRepository>(
-          create: (context) => AuthRepositoryImpl(
-            context.read<AuthRemoteService>(),
-            context.read<SecureStorage>(),
-          ),
-        ),
+    // ViewModel de autenticación
+    ChangeNotifierProvider<AuthViewModel>(
+      lazy: false,
+      create: (context) =>
+          AuthViewModel(context.read<AuthRepository>())..restoreSession(),
+    ),
 
-        // ViewModel de autenticación
-        ChangeNotifierProvider<AuthViewModel>(
-          lazy: false,
-          create: (context) => AuthViewModel(
-            context.read<AuthRepository>(),
-          )..restoreSession(),
-        ),
+    // 6. ViewModels del catálogo
+    ChangeNotifierProvider<SectorViewModel>(
+      create: (context) => SectorViewModel(context.read<SectorRepository>()),
+    ),
 
-        // 6. ViewModels del catálogo
-        // Pendiente
+    ChangeNotifierProvider<AlojamientoViewModel>(
+      create: (context) =>
+          AlojamientoViewModel(context.read<AlojamientoRepository>()),
+    ),
 
-        // 7. Dependencias de seguimiento
-        // Pendiente
-      ];
+    // 7. Dependencias de seguimiento
+    // Pendiente
+  ];
 }

@@ -1,4 +1,3 @@
-
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
@@ -9,6 +8,8 @@ import '../../features/auth/domain/entities/auth_user.dart';
 import '../../features/auth/presentation/screens/login_screen.dart';
 
 import '../../features/auth/presentation/screens/register_screen.dart';
+import '../../features/catalogo/presentation/screens/alojamiento_detail_screen.dart';
+import '../../features/catalogo/presentation/screens/catalog_screen.dart';
 
 class AppRouter {
   AppRouter._();
@@ -20,8 +21,7 @@ class AppRouter {
       redirect: (context, state) {
         final path = state.matchedLocation;
 
-        final isPublicRoute =
-            path == '/login' || path == '/registro';
+        final isPublicRoute = path == '/login' || path == '/registro';
 
         final isAuthenticated = authViewModel.isAuthenticated;
         final isSessionChecked = authViewModel.isSessionChecked;
@@ -70,10 +70,7 @@ class AppRouter {
                         return Column(
                           mainAxisSize: MainAxisSize.min,
                           children: [
-                            const Icon(
-                              Icons.wifi_off,
-                              size: 64,
-                            ),
+                            const Icon(Icons.wifi_off, size: 64),
                             const SizedBox(height: 16),
                             Text(
                               authState.message,
@@ -108,41 +105,27 @@ class AppRouter {
         ),
         GoRoute(
           path: '/',
-          builder: (context, state) => Scaffold(
-            appBar: AppBar(
-              title: const Text('ForáneoGO'),
-              actions: [
-                IconButton(
-                  tooltip: 'Cerrar sesión',
-                  icon: const Icon(Icons.logout),
-                  onPressed: () async {
-                    await authViewModel.signOut();
-                  },
-                ),
-              ],
-            ),
-            body: const Center(
-              child: Text('Catálogo ForáneoGO'),
-            ),
-          ),
+          builder: (context, state) =>
+              CatalogScreen(onSignOut: authViewModel.signOut),
         ),
         GoRoute(
           path: '/alojamiento/:id',
-          builder: (context, state) => Scaffold(
-            body: Center(
-              child: Text(
-                'Detalle del alojamiento: ${state.pathParameters['id']}',
-              ),
-            ),
-          ),
+          builder: (context, state) {
+            final id = int.tryParse(state.pathParameters['id'] ?? '');
+            if (id == null) {
+              return const Scaffold(
+                body: Center(
+                  child: Text('El alojamiento solicitado no es válido.'),
+                ),
+              );
+            }
+            return AlojamientoDetailScreen(alojamientoId: id);
+          },
         ),
         GoRoute(
           path: '/seguimientos',
-          builder: (context, state) => const Scaffold(
-            body: Center(
-              child: Text('Seguimientos'),
-            ),
-          ),
+          builder: (context, state) =>
+              const Scaffold(body: Center(child: Text('Seguimientos'))),
         ),
       ],
     );
