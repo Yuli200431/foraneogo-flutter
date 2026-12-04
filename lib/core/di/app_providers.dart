@@ -28,6 +28,11 @@ import '../../features/auth/presentation/viewmodels/auth_view_model.dart';
 import '../../features/catalogo/presentation/viewmodels/alojamiento_view_model.dart';
 import '../../features/catalogo/presentation/viewmodels/sector_view_model.dart';
 
+import '../../features/seguimiento/data/services/seguimiento_remote_service.dart';
+import '../../features/seguimiento/domain/repositories/seguimiento_repository.dart';
+import '../../features/seguimiento/data/repositories/seguimiento_repository_impl.dart';
+import '../../features/seguimiento/presentation/viewmodels/seguimiento_view_model.dart';
+
 class AppProviders {
   AppProviders._();
 
@@ -97,6 +102,18 @@ class AppProviders {
     ),
 
     // 7. Dependencias de seguimiento
-    // Pendiente
+    Provider<SeguimientoRemoteService>(
+      create: (context) => SeguimientoRemoteService(context.read<ApiService>()),
+    ),
+
+    Provider<SeguimientoRepository>(
+      create: (context) =>
+          SeguimientoRepositoryImpl(context.read<SeguimientoRemoteService>()),
+    ),
+
+    ChangeNotifierProvider<SeguimientoViewModel>(
+      create: (context) =>
+          SeguimientoViewModel(context.read<SeguimientoRepository>()),
+    ),
   ];
 }
