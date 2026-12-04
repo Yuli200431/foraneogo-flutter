@@ -6,10 +6,12 @@ import '../utils/ui_state.dart';
 import '../../features/auth/domain/entities/auth_user.dart';
 
 import '../../features/auth/presentation/screens/login_screen.dart';
-
 import '../../features/auth/presentation/screens/register_screen.dart';
 import '../../features/catalogo/presentation/screens/alojamiento_detail_screen.dart';
 import '../../features/catalogo/presentation/screens/catalog_screen.dart';
+
+import '../../features/seguimiento/presentation/screens/seguimientos_screen.dart';
+import '../../features/seguimiento/presentation/screens/seguimiento_form_screen.dart';
 
 class AppRouter {
   AppRouter._();
@@ -26,9 +28,7 @@ class AppRouter {
         final isAuthenticated = authViewModel.isAuthenticated;
         final isSessionChecked = authViewModel.isSessionChecked;
 
-        // Mientras se verifica la sesión, permaneceremos
-        // en la ruta actual hasta conocer el resultado.
-
+        // Mientras se verifica la sesión.
         if (!isSessionChecked) {
           if (path != '/verificando-sesion') {
             return '/verificando-sesion';
@@ -36,11 +36,11 @@ class AppRouter {
           return null;
         }
 
-        // Una vez comprobada la sesión, salir de la
-        // pantalla provisional.
+        // Una vez comprobada la sesión.
         if (path == '/verificando-sesion') {
           return isAuthenticated ? '/' : '/login';
         }
+
         // Un usuario sin sesión debe iniciar sesión.
         if (!isAuthenticated && !isPublicRoute) {
           return '/login';
@@ -95,23 +95,28 @@ class AppRouter {
             );
           },
         ),
+
         GoRoute(
           path: '/login',
           builder: (context, state) => const LoginScreen(),
         ),
+
         GoRoute(
           path: '/registro',
           builder: (context, state) => const RegisterScreen(),
         ),
+
         GoRoute(
           path: '/',
           builder: (context, state) =>
               CatalogScreen(onSignOut: authViewModel.signOut),
         ),
+
         GoRoute(
           path: '/alojamiento/:id',
           builder: (context, state) {
             final id = int.tryParse(state.pathParameters['id'] ?? '');
+
             if (id == null) {
               return const Scaffold(
                 body: Center(
@@ -119,13 +124,46 @@ class AppRouter {
                 ),
               );
             }
+
             return AlojamientoDetailScreen(alojamientoId: id);
           },
         ),
+
+        // Módulo de seguimientos.
         GoRoute(
           path: '/seguimientos',
-          builder: (context, state) =>
-              const Scaffold(body: Center(child: Text('Seguimientos'))),
+          builder: (context, state) {
+            final parametros = state.uri.queryParameters;
+
+            final alojamientoId = int.tryParse(
+              parametros['alojamientoId'] ?? '',
+            );
+
+            final sectorId = int.tryParse(parametros['sectorId'] ?? '');
+
+            // Abrir el formulario desde el catálogo.
+            if (parametros.containsKey('alojamientoId') ||
+                parametros.containsKey('sectorId')) {
+              if (alojamientoId == null ||
+                  sectorId == null ||
+                  alojamientoId <= 0 ||
+                  sectorId <= 0) {
+                return const Scaffold(
+                  body: Center(
+                    child: Text('Los datos del alojamiento no son válidos.'),
+                  ),
+                );
+              }
+
+              return SeguimientoFormScreen(
+                alojamientoId: alojamientoId,
+                sectorId: sectorId,
+              );
+            }
+
+            // Abrir la bitácora de seguimientos.
+            return const SeguimientosScreen();
+          },
         ),
       ],
     );
