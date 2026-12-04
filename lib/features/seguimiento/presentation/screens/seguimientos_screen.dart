@@ -4,6 +4,10 @@ import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 
 import '../../../../core/utils/ui_state.dart';
+import '../../../catalogo/domain/entities/alojamiento.dart';
+import '../../../catalogo/domain/entities/sector.dart';
+import '../../../catalogo/presentation/viewmodels/alojamiento_view_model.dart';
+import '../../../catalogo/presentation/viewmodels/sector_view_model.dart';
 import '../../domain/entities/seguimiento.dart';
 import '../viewmodels/seguimiento_view_model.dart';
 import 'seguimiento_form_screen.dart';
@@ -25,6 +29,16 @@ class _SeguimientosScreenState extends State<SeguimientosScreen> {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
 
+      final alojamientos = context.read<AlojamientoViewModel>();
+      final sectores = context.read<SectorViewModel>();
+      if (alojamientos.state is Initial<List<Alojamiento>> ||
+          alojamientos.state is Failure<List<Alojamiento>>) {
+        alojamientos.loadAlojamientos();
+      }
+      if (sectores.state is Initial<List<Sector>> ||
+          sectores.state is Failure<List<Sector>>) {
+        sectores.loadSectores();
+      }
       context.read<SeguimientoViewModel>().loadSeguimientos();
     });
   }
@@ -98,6 +112,17 @@ class _SeguimientosScreenState extends State<SeguimientosScreen> {
 
   Widget _contenido(SeguimientoViewModel vm) {
     final state = vm.state;
+    final alojamientoState = context.watch<AlojamientoViewModel>().state;
+    final sectorState = context.watch<SectorViewModel>().state;
+    final titulos = <int, String>{
+      if (alojamientoState is Data<List<Alojamiento>>)
+        for (final alojamiento in alojamientoState.data)
+          alojamiento.id: alojamiento.titulo,
+    };
+    final nombres = <int, String>{
+      if (sectorState is Data<List<Sector>>)
+        for (final sector in sectorState.data) sector.id: sector.nombre,
+    };
 
     if (state is Initial<List<Seguimiento>> ||
         state is Loading<List<Seguimiento>>) {
@@ -183,7 +208,8 @@ class _SeguimientosScreenState extends State<SeguimientosScreen> {
                     children: [
                       Expanded(
                         child: Text(
-                          'Alojamiento #${seguimiento.alojamientoId}',
+                          titulos[seguimiento.alojamientoId] ??
+                              'Alojamiento #${seguimiento.alojamientoId}',
                           style: Theme.of(context).textTheme.titleMedium,
                         ),
                       ),
@@ -203,7 +229,10 @@ class _SeguimientosScreenState extends State<SeguimientosScreen> {
                       ),
                     ],
                   ),
-                  Text('Sector #${seguimiento.sectorId}'),
+                  Text(
+                    nombres[seguimiento.sectorId] ??
+                        'Sector #${seguimiento.sectorId}',
+                  ),
                   const SizedBox(height: 8),
                   Chip(
                     avatar: const Icon(Icons.flag_outlined, size: 18),
