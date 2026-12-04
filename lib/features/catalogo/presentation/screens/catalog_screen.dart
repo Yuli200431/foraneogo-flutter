@@ -35,6 +35,11 @@ class _CatalogScreenState extends State<CatalogScreen> {
         title: const Text('ForáneoGO'),
         actions: [
           IconButton(
+            tooltip: 'Mis seguimientos',
+            icon: const Icon(Icons.assignment_outlined),
+            onPressed: () => context.push('/seguimientos'),
+          ),
+          IconButton(
             tooltip: 'Cerrar sesión',
             icon: const Icon(Icons.logout),
             onPressed: widget.onSignOut,
