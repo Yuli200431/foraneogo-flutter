@@ -21,7 +21,10 @@ class ApiErrorHandler {
           return 'No se pudo establecer una conexión segura.';
 
         case DioExceptionType.badResponse:
-          return _handleStatusCode(error.response?.statusCode);
+          return _handleStatusCode(
+            error.response?.statusCode,
+            error.response?.data,
+          );
 
         case DioExceptionType.cancel:
           return 'La solicitud fue cancelada.';
@@ -34,7 +37,7 @@ class ApiErrorHandler {
     return 'Ocurrió un error inesperado. Inténtalo nuevamente.';
   }
 
-  static String _handleStatusCode(int? statusCode) {
+  static String _handleStatusCode(int? statusCode, dynamic data) {
     switch (statusCode) {
       case 400:
         return 'No se pudo procesar la solicitud. Verifica los datos ingresados.';
@@ -52,6 +55,11 @@ class ApiErrorHandler {
         return 'La operación genera un conflicto con un registro existente.';
 
       case 422:
+        if (data is Map && data['code'] == 'user_already_exists') {
+          return 'Este correo electrónico ya está registrado. '
+              'Inicia sesión o utiliza otro correo.';
+        }
+
         return 'Los datos ingresados no son válidos.';
 
       case 429:
