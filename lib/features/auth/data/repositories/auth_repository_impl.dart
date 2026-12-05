@@ -11,6 +11,9 @@ class AuthRepositoryImpl implements AuthRepository {
   final SecureStorage _secureStorage;
 
   Future<AuthUser?>? _refreshInProgress;
+  int _sessionGeneration = 0;
+
+  Future<void> _tokenWriteQueue = Future<void>.value();
 
   AuthRepositoryImpl(this._remoteService, this._secureStorage);
 
@@ -19,12 +22,34 @@ class AuthRepositoryImpl implements AuthRepository {
     required String email,
     required String password,
   }) async {
+    final generationAtStart = _sessionGeneration;
+
     final response = await _remoteService.signIn(
       email: email,
       password: password,
     );
 
-    return _saveAuthenticatedSession(response);
+    // Impedir que un login anterior restaure una sesión cerrada.
+    if (generationAtStart != _sessionGeneration) {
+      throw StateError(
+        'El inicio de sesión fue cancelado porque la sesión cambió.',
+      );
+    }
+
+    return _saveAuthenticatedSession(response, generationAtStart);
+  }
+
+  Future<void> _writeSessionTokens(
+    String accessToken,
+    String refreshToken,
+  ) async {
+    try {
+      await _secureStorage.saveAccessToken(accessToken);
+      await _secureStorage.saveRefreshToken(refreshToken);
+    } catch (_) {
+      await _secureStorage.clearSession();
+      rethrow;
+    }
   }
 
   @override
@@ -73,11 +98,31 @@ class AuthRepositoryImpl implements AuthRepository {
 
   @override
   Future<void> signOut() async {
-    try {
-      await _remoteService.signOut();
-    } finally {
-      await _secureStorage.clearSession();
-    }
+    // Invalidar las operaciones de la sesión anterior.
+    _sessionGeneration++;
+
+    // Iniciar el cierre remoto mientras el token
+    // anterior todavía está disponible.
+    final remoteSignOut = _remoteService.signOut();
+
+    // Reservar inmediatamente el orden de limpieza.
+    // Las escrituras nuevas deberán esperar este cierre.
+    final clearOperation = _tokenWriteQueue.then((_) async {
+      try {
+        await remoteSignOut;
+      } finally {
+        // Eliminar los tokens aunque falle Supabase.
+        await _secureStorage.clearSession();
+      }
+    });
+
+    // Mantener operativa la cola para futuras sesiones.
+    _tokenWriteQueue = clearOperation.then<void>(
+      (_) {},
+      onError: (Object error, StackTrace stackTrace) {},
+    );
+
+    await clearOperation;
   }
 
   @override
@@ -107,6 +152,8 @@ class AuthRepositoryImpl implements AuthRepository {
   }
 
   Future<AuthUser?> _performRefresh() async {
+    final generationAtStart = _sessionGeneration;
+
     final refreshToken = await _secureStorage.getRefreshToken();
 
     if (refreshToken == null || refreshToken.isEmpty) {
@@ -140,12 +187,35 @@ class AuthRepositoryImpl implements AuthRepository {
 
       rethrow;
     }
+    // No restaurar una sesión cerrada mientras se renovaban los tokens.
+    if (generationAtStart != _sessionGeneration) {
+      return null;
+    }
 
-    return _saveAuthenticatedSession(response);
+    try {
+      final user = await _saveAuthenticatedSession(response, generationAtStart);
+
+      // Si la sesión cambió durante el guardado,
+      // descartar el resultado de la renovación.
+      if (generationAtStart != _sessionGeneration) {
+        return null;
+      }
+
+      return user;
+    } on StateError {
+      // Una renovación invalidada por el cierre
+      // de sesión no debe restaurar al usuario.
+      if (generationAtStart != _sessionGeneration) {
+        return null;
+      }
+
+      rethrow;
+    }
   }
 
   Future<AuthUser> _saveAuthenticatedSession(
     Map<String, dynamic> response,
+    int generationAtStart,
   ) async {
     final userData = response['user'];
     final accessToken = response['access_token'];
@@ -168,13 +238,25 @@ class AuthRepositoryImpl implements AuthRepository {
 
     final user = AuthUserModel.fromJson(Map<String, dynamic>.from(userData));
 
-    try {
-      await _secureStorage.saveAccessToken(accessToken);
-      await _secureStorage.saveRefreshToken(refreshToken);
-    } catch (_) {
-      await _secureStorage.clearSession();
-      rethrow;
-    }
+    final writeOperation = _tokenWriteQueue.then((_) async {
+      // Comprobar que la sesión siga siendo válida
+      // justo antes de comenzar la escritura.
+      if (generationAtStart != _sessionGeneration) {
+        throw StateError(
+          'La sesión fue invalidada antes de guardar los tokens.',
+        );
+      }
+
+      await _writeSessionTokens(accessToken, refreshToken);
+    });
+
+    // Mantener la cola operativa incluso si una escritura falla.
+    _tokenWriteQueue = writeOperation.then<void>(
+      (_) {},
+      onError: (Object error, StackTrace stackTrace) {},
+    );
+
+    await writeOperation;
 
     return user;
   }

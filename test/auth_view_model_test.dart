@@ -4,10 +4,13 @@ import 'package:foraneogo_flutter/core/utils/ui_state.dart';
 import 'package:foraneogo_flutter/features/auth/domain/entities/auth_user.dart';
 import 'package:foraneogo_flutter/features/auth/domain/repositories/auth_repository.dart';
 import 'package:foraneogo_flutter/features/auth/presentation/viewmodels/auth_view_model.dart';
+import 'dart:async';
 
 class FakeAuthRepository implements AuthRepository {
   AuthUser? registrationResult;
   bool shouldFail = false;
+  int signOutCalls = 0;
+  Completer<void>? signOutCompleter;
 
   @override
   Future<AuthUser?> signUp({
@@ -36,7 +39,13 @@ class FakeAuthRepository implements AuthRepository {
   Future<AuthUser?> refreshSession() async => null;
 
   @override
-  Future<void> signOut() async {}
+  Future<void> signOut() async {
+    signOutCalls++;
+
+    if (signOutCompleter != null) {
+      await signOutCompleter!.future;
+    }
+  }
 }
 
 void main() {
@@ -139,4 +148,29 @@ void main() {
       expect(viewModel.isAuthenticated, isFalse);
     });
   });
+
+  test('Dos cierres simultaneos ejecutan una sola solicitud', () async {
+    await viewModel.signIn(
+      email: 'prueba@example.com',
+      password: 'Prueba123',
+    );
+
+    repository.signOutCompleter = Completer<void>();
+
+    final firstSignOut = viewModel.signOut();
+    final secondSignOut = viewModel.signOut();
+
+    expect(repository.signOutCalls, 1);
+    expect(viewModel.isSigningOut, isTrue);
+
+    repository.signOutCompleter!.complete();
+
+    await Future.wait([firstSignOut, secondSignOut]);
+
+    expect(repository.signOutCalls, 1);
+    expect(viewModel.isSigningOut, isFalse);
+    expect(viewModel.isAuthenticated, isFalse);
+    expect(viewModel.state, isA<Initial<AuthUser>>());
+  });
+
 }

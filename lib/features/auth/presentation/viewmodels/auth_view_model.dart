@@ -28,6 +28,10 @@ class AuthViewModel extends ChangeNotifier {
 
   bool get isSessionChecked => _isSessionChecked;
 
+  bool _isSigningOut = false;
+
+  bool get isSigningOut => _isSigningOut;
+
   void _setState(UiState<AuthUser> newState) {
     _state = newState;
     notifyListeners();
@@ -132,11 +136,20 @@ class AuthViewModel extends ChangeNotifier {
     }
   }
 
+
   Future<void> signOut() async {
+    if (_isSigningOut) return;
+
+    _isSigningOut = true;
     _setState(const Loading<AuthUser>());
 
     try {
       await _authRepository.signOut();
+
+      _currentUser = null;
+      _successMessage = null;
+
+      _setState(const Initial<AuthUser>());
     } catch (error) {
       _currentUser = null;
       _successMessage = null;
@@ -146,12 +159,10 @@ class AuthViewModel extends ChangeNotifier {
           ApiErrorHandler.getMessage(error),
         ),
       );
-      return;
+    } finally {
+      _isSigningOut = false;
+      notifyListeners();
     }
-
-    _currentUser = null;
-    _successMessage = null;
-
-    _setState(const Initial<AuthUser>());
   }
+
 }
