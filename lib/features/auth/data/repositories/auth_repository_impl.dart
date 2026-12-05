@@ -1,10 +1,10 @@
+import 'package:dio/dio.dart';
+
 import '../../domain/entities/auth_user.dart';
 import '../../domain/repositories/auth_repository.dart';
 import '../models/auth_user_model.dart';
 import '../services/auth_remote_service.dart';
 import '../../../../core/storage/secure_storage.dart';
-
-import 'package:dio/dio.dart';
 
 class AuthRepositoryImpl implements AuthRepository {
   final AuthRemoteService _remoteService;
@@ -24,22 +24,7 @@ class AuthRepositoryImpl implements AuthRepository {
       password: password,
     );
 
-    final user = AuthUserModel.fromJson(
-      Map<String, dynamic>.from(response['user'] as Map),
-    );
-
-    final accessToken = response['access_token'] as String;
-    final refreshToken = response['refresh_token'] as String;
-
-    try {
-      await _secureStorage.saveAccessToken(accessToken);
-      await _secureStorage.saveRefreshToken(refreshToken);
-    } catch (_) {
-      await _secureStorage.clearSession();
-      rethrow;
-    }
-
-    return user;
+    return _saveAuthenticatedSession(response);
   }
 
   @override
@@ -52,10 +37,38 @@ class AuthRepositoryImpl implements AuthRepository {
       password: password,
     );
 
-    final userData = response['user'];
-    if (userData == null) return null;
+    final accessToken = response['access_token'];
+    final refreshToken = response['refresh_token'];
 
-    return AuthUserModel.fromJson(Map<String, dynamic>.from(userData as Map));
+    // Registro aceptado sin sesión.
+    if (accessToken == null && refreshToken == null) {
+      return null;
+    }
+
+    // Validar la respuesta de Supabase.
+    if (accessToken is! String ||
+        accessToken.isEmpty ||
+        refreshToken is! String ||
+        refreshToken.isEmpty) {
+      throw const FormatException(
+        'La respuesta no contiene una sesión válida.',
+      );
+    }
+
+    final userData = response['user'];
+
+    if (userData is! Map) {
+      throw const FormatException(
+        'La respuesta no contiene un usuario válido.',
+      );
+    }
+
+    final user = AuthUserModel.fromJson(Map<String, dynamic>.from(userData));
+
+    // No conservar ninguna sesión local durante el registro.
+    await _secureStorage.clearSession();
+
+    return user;
   }
 
   @override
@@ -106,7 +119,6 @@ class AuthRepositoryImpl implements AuthRepository {
       response = await _remoteService.refreshSession(refreshToken);
     } on DioException catch (error) {
       final statusCode = error.response?.statusCode;
-
       final responseData = error.response?.data;
 
       final errorCode = responseData is Map
@@ -125,25 +137,40 @@ class AuthRepositoryImpl implements AuthRepository {
         await _secureStorage.clearSession();
         return null;
       }
+
       rethrow;
     }
 
+    return _saveAuthenticatedSession(response);
+  }
+
+  Future<AuthUser> _saveAuthenticatedSession(
+    Map<String, dynamic> response,
+  ) async {
     final userData = response['user'];
+    final accessToken = response['access_token'];
+    final refreshToken = response['refresh_token'];
 
     if (userData is! Map) {
       throw const FormatException(
-        'La respuesta de renovación no contiene un usuario válido.',
+        'La respuesta no contiene un usuario válido.',
+      );
+    }
+
+    if (accessToken is! String ||
+        accessToken.isEmpty ||
+        refreshToken is! String ||
+        refreshToken.isEmpty) {
+      throw const FormatException(
+        'La respuesta no contiene una sesión válida.',
       );
     }
 
     final user = AuthUserModel.fromJson(Map<String, dynamic>.from(userData));
 
-    final accessToken = response['access_token'] as String;
-    final newRefreshToken = response['refresh_token'] as String;
-
     try {
       await _secureStorage.saveAccessToken(accessToken);
-      await _secureStorage.saveRefreshToken(newRefreshToken);
+      await _secureStorage.saveRefreshToken(refreshToken);
     } catch (_) {
       await _secureStorage.clearSession();
       rethrow;

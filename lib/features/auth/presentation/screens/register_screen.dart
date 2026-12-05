@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import 'package:go_router/go_router.dart';
 
 import '../viewmodels/auth_view_model.dart';
 import '../../../../core/utils/ui_state.dart';
@@ -25,6 +26,75 @@ class _RegisterScreenState extends State<RegisterScreen> {
     _passwordController.dispose();
     _confirmPasswordController.dispose();
     super.dispose();
+  }
+
+  Future<void> _register(AuthViewModel authViewModel) async {
+    if (!_formKey.currentState!.validate()) {
+      return;
+    }
+
+    FocusScope.of(context).unfocus();
+
+    await authViewModel.signUp(
+      email: _emailController.text,
+      password: _passwordController.text,
+    );
+
+    if (!mounted) return;
+
+    final message = authViewModel.successMessage;
+
+    if (message == null) {
+      return;
+    }
+
+    final accountCreated = message.startsWith('¡Cuenta creada correctamente!');
+
+    await showDialog<void>(
+      context: context,
+      barrierDismissible: false,
+      builder: (dialogContext) {
+        return PopScope(
+          canPop: false,
+          child: AlertDialog(
+            icon: Icon(
+              accountCreated ? Icons.check_circle_outline : Icons.info_outline,
+              size: 56,
+              color: Theme.of(dialogContext).colorScheme.primary,
+            ),
+            title: Text(
+              accountCreated
+                  ? '¡Cuenta creada correctamente!'
+                  : 'Registro recibido',
+              textAlign: TextAlign.center,
+            ),
+            content: Text(
+              accountCreated
+                  ? 'Tu registro se ha realizado con éxito. '
+                        'Ahora puedes iniciar sesión con tu '
+                        'correo electrónico y contraseña.'
+                  : message,
+              textAlign: TextAlign.center,
+            ),
+            actionsAlignment: MainAxisAlignment.center,
+            actions: [
+              FilledButton(
+                onPressed: () {
+                  Navigator.of(dialogContext).pop();
+                },
+                child: const Text('Aceptar'),
+              ),
+            ],
+          ),
+        );
+      },
+    );
+
+    if (!mounted) return;
+
+    authViewModel.clearSuccessMessage();
+
+    context.go('/login');
   }
 
   @override
@@ -83,7 +153,6 @@ class _RegisterScreenState extends State<RegisterScreen> {
                         },
                       ),
                       const SizedBox(height: 16),
-
                       TextFormField(
                         controller: _passwordController,
                         obscureText: true,
@@ -92,7 +161,9 @@ class _RegisterScreenState extends State<RegisterScreen> {
                           labelText: 'Contraseña',
                           prefixIcon: Icon(Icons.lock_outline),
                           border: OutlineInputBorder(),
-                          helperText: 'Mínimo 8 caracteres, mayúscula, minúscula y número',
+                          helperText:
+                              'Mínimo 8 caracteres, mayúscula, '
+                              'minúscula y número',
                           helperMaxLines: 2,
                         ),
                         validator: (value) {
@@ -122,7 +193,6 @@ class _RegisterScreenState extends State<RegisterScreen> {
                         },
                       ),
                       const SizedBox(height: 16),
-
                       TextFormField(
                         controller: _confirmPasswordController,
                         obscureText: true,
@@ -147,11 +217,11 @@ class _RegisterScreenState extends State<RegisterScreen> {
                         },
                       ),
                       const SizedBox(height: 24),
-
                       Consumer<AuthViewModel>(
                         builder: (context, authViewModel, child) {
                           final isLoading =
                               authViewModel.state is Loading<AuthUser>;
+
                           return Column(
                             children: [
                               if (authViewModel.state case Failure<AuthUser>(
@@ -169,37 +239,12 @@ class _RegisterScreenState extends State<RegisterScreen> {
                                     ),
                                   ),
                                 ),
-
-                              if (authViewModel.successMessage
-                                  case final message?)
-                                Padding(
-                                  padding: const EdgeInsets.only(bottom: 16),
-                                  child: Text(
-                                    message,
-                                    textAlign: TextAlign.center,
-                                    style: TextStyle(
-                                      color: Theme.of(context)
-                                          .colorScheme
-                                          .primary,
-                                    ),
-                                  ),
-                                ),
-
                               SizedBox(
                                 width: double.infinity,
                                 child: ElevatedButton(
                                   onPressed: isLoading
                                       ? null
-                                      : () async {
-                                          if (_formKey.currentState!
-                                              .validate()) {
-                                            await authViewModel.signUp(
-                                              email: _emailController.text,
-                                              password:
-                                                  _passwordController.text,
-                                            );
-                                          }
-                                        },
+                                      : () => _register(authViewModel),
                                   child: isLoading
                                       ? const SizedBox(
                                           width: 20,

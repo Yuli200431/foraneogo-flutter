@@ -1,9 +1,9 @@
 import 'package:flutter/foundation.dart';
 
 import '../../../../core/utils/ui_state.dart';
+import '../../../../core/network/api_error_handler.dart';
 import '../../domain/entities/auth_user.dart';
 import '../../domain/repositories/auth_repository.dart';
-import '../../../../core/network/api_error_handler.dart';
 
 class AuthViewModel extends ChangeNotifier {
   final AuthRepository _authRepository;
@@ -33,7 +33,15 @@ class AuthViewModel extends ChangeNotifier {
     notifyListeners();
   }
 
-  Future<void> signIn({required String email, required String password}) async {
+  void clearSuccessMessage() {
+    _successMessage = null;
+    notifyListeners();
+  }
+
+  Future<void> signIn({
+    required String email,
+    required String password,
+  }) async {
     _successMessage = null;
     _setState(const Loading<AuthUser>());
 
@@ -48,27 +56,52 @@ class AuthViewModel extends ChangeNotifier {
     } catch (error) {
       _currentUser = null;
 
-      _setState(Failure<AuthUser>(ApiErrorHandler.getMessage(error)));
+      _setState(
+        Failure<AuthUser>(
+          ApiErrorHandler.getMessage(error),
+        ),
+      );
     }
   }
 
-  Future<void> signUp({required String email, required String password}) async {
+  Future<void> signUp({
+    required String email,
+    required String password,
+  }) async {
     _successMessage = null;
     _currentUser = null;
     _setState(const Loading<AuthUser>());
 
     try {
-      await _authRepository.signUp(email: email.trim(), password: password);
+      final user = await _authRepository.signUp(
+        email: email.trim(),
+        password: password,
+      );
 
-      // El registro requiere confirmar el correo electrónico.
-      // No se considera que el usuario haya iniciado sesión.
-
+      // El registro no autentica automáticamente al usuario.
       _currentUser = null;
-      _successMessage = 'Registro recibido. Revisa tu correo electrónico para confirmar tu cuenta antes de iniciar sesión.';
+
+      if (user != null) {
+        _successMessage =
+            '¡Cuenta creada correctamente! '
+            'Ahora puedes iniciar sesión con tu correo '
+            'electrónico y contraseña.';
+      } else {
+        _successMessage =
+            'Solicitud de registro recibida. '
+            'Si se requiere confirmar tu correo electrónico, '
+            'revisa tu bandeja de entrada antes de iniciar sesión.';
+      }
 
       _setState(const Initial<AuthUser>());
     } catch (error) {
-      _setState(Failure<AuthUser>(ApiErrorHandler.getMessage(error)));
+      _currentUser = null;
+
+      _setState(
+        Failure<AuthUser>(
+          ApiErrorHandler.getMessage(error),
+        ),
+      );
     }
   }
 
@@ -88,8 +121,6 @@ class AuthViewModel extends ChangeNotifier {
         _setState(const Initial<AuthUser>());
       }
     } catch (error) {
-      // Un error de conexión no significa necesariamente
-      // que la sesión haya expirado.
       _currentUser = null;
       _isSessionChecked = false;
 
@@ -107,12 +138,14 @@ class AuthViewModel extends ChangeNotifier {
     try {
       await _authRepository.signOut();
     } catch (error) {
-      // El repositorio intenta eliminar los tokens locales
-      // incluso si falla el cierre remoto.
       _currentUser = null;
       _successMessage = null;
 
-      _setState(Failure<AuthUser>(ApiErrorHandler.getMessage(error)));
+      _setState(
+        Failure<AuthUser>(
+          ApiErrorHandler.getMessage(error),
+        ),
+      );
       return;
     }
 
