@@ -1,30 +1,88 @@
-// This is a basic Flutter widget test.
-//
-// To perform an interaction with a widget in your test, use the WidgetTester
-// utility in the flutter_test package. For example, you can send tap and scroll
-// gestures. You can also use WidgetTester to find child widgets in the widget
-// tree, read text, and verify that the values of widget properties are correct.
-
+import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
+import 'package:provider/provider.dart';
 
 import 'package:foraneogo_flutter/main.dart';
+import 'package:foraneogo_flutter/core/di/app_providers.dart';
+import 'package:foraneogo_flutter/core/storage/secure_storage.dart';
+import 'package:foraneogo_flutter/core/network/api_service.dart';
+
+import 'package:foraneogo_flutter/features/catalogo/data/services/sector_remote_service.dart';
+import 'package:foraneogo_flutter/features/catalogo/data/services/alojamiento_remote_service.dart';
+
+import 'package:foraneogo_flutter/features/catalogo/domain/repositories/sector_repository.dart';
+import 'package:foraneogo_flutter/features/catalogo/domain/repositories/alojamiento_repository.dart';
+
+import 'package:foraneogo_flutter/features/catalogo/data/repositories/sector_repository_impl.dart';
+import 'package:foraneogo_flutter/features/catalogo/data/repositories/alojamiento_repository_impl.dart';
 
 void main() {
-  testWidgets('Counter increments smoke test', (WidgetTester tester) async {
-    // Build our app and trigger a frame.
-    await tester.pumpWidget(const MyApp());
+  testWidgets('ForaneoGO inicia correctamente', (tester) async {
+    await tester.pumpWidget(
+      MultiProvider(
+        providers: AppProviders.providers,
+        child: const MyApp(),
+      ),
+    );
 
-    // Verify that our counter starts at 0.
-    expect(find.text('0'), findsOneWidget);
-    expect(find.text('1'), findsNothing);
+  expect(find.byType(MaterialApp), findsOneWidget);
+  expect(find.byType(CircularProgressIndicator), findsOneWidget);
+  });
 
-    // Tap the '+' icon and trigger a frame.
-    await tester.tap(find.byIcon(Icons.add));
-    await tester.pump();
+  testWidgets('Provider resuelve las ocho dependencias', (tester) async {
+    await tester.pumpWidget(
+      MultiProvider(
+        providers: AppProviders.providers,
+        child: Builder(
+          builder: (context) {
+            expect(
+              context.read<FlutterSecureStorage>(),
+              isA<FlutterSecureStorage>(),
+            );
 
-    // Verify that our counter has incremented.
-    expect(find.text('0'), findsNothing);
-    expect(find.text('1'), findsOneWidget);
+            expect(
+              context.read<SecureStorage>(),
+              isA<SecureStorage>(),
+            );
+
+            expect(
+              context.read<Dio>(),
+              isA<Dio>(),
+            );
+
+            expect(
+              context.read<ApiService>(),
+              isA<ApiService>(),
+            );
+
+            expect(
+              context.read<SectorRemoteService>(),
+              isA<SectorRemoteService>(),
+            );
+
+            expect(
+              context.read<AlojamientoRemoteService>(),
+              isA<AlojamientoRemoteService>(),
+            );
+
+            expect(
+              context.read<SectorRepository>(),
+              isA<SectorRepositoryImpl>(),
+            );
+
+            expect(
+              context.read<AlojamientoRepository>(),
+              isA<AlojamientoRepositoryImpl>(),
+            );
+
+            return const SizedBox.shrink();
+          },
+        ),
+      ),
+    );
+
+    expect(tester.takeException(), isNull);
   });
 }
