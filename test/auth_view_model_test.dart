@@ -4,6 +4,7 @@ import 'package:foraneogo_flutter/core/utils/ui_state.dart';
 import 'package:foraneogo_flutter/features/auth/domain/entities/auth_user.dart';
 import 'package:foraneogo_flutter/features/auth/domain/repositories/auth_repository.dart';
 import 'package:foraneogo_flutter/features/auth/presentation/viewmodels/auth_view_model.dart';
+
 import 'dart:async';
 
 class FakeAuthRepository implements AuthRepository {
@@ -150,10 +151,7 @@ void main() {
   });
 
   test('Dos cierres simultaneos ejecutan una sola solicitud', () async {
-    await viewModel.signIn(
-      email: 'prueba@example.com',
-      password: 'Prueba123',
-    );
+    await viewModel.signIn(email: 'prueba@example.com', password: 'Prueba123');
 
     repository.signOutCompleter = Completer<void>();
 
@@ -173,4 +171,29 @@ void main() {
     expect(viewModel.state, isA<Initial<AuthUser>>());
   });
 
+  test('La expiracion de sesion desautentica y notifica cambios', () async {
+    await viewModel.signIn(email: 'prueba@example.com', password: 'Prueba123');
+
+    expect(viewModel.isAuthenticated, isTrue);
+
+    var notifications = 0;
+
+    void listener() {
+      notifications++;
+    }
+
+    viewModel.addListener(listener);
+
+    try {
+      viewModel.onSessionExpired();
+
+      expect(viewModel.isAuthenticated, isFalse);
+      expect(viewModel.currentUser, isNull);
+      expect(viewModel.isSessionChecked, isTrue);
+      expect(viewModel.state, isA<Initial<AuthUser>>());
+      expect(notifications, 1);
+    } finally {
+      viewModel.removeListener(listener);
+    }
+  });
 }

@@ -42,10 +42,7 @@ class AuthViewModel extends ChangeNotifier {
     notifyListeners();
   }
 
-  Future<void> signIn({
-    required String email,
-    required String password,
-  }) async {
+  Future<void> signIn({required String email, required String password}) async {
     _successMessage = null;
     _setState(const Loading<AuthUser>());
 
@@ -60,18 +57,11 @@ class AuthViewModel extends ChangeNotifier {
     } catch (error) {
       _currentUser = null;
 
-      _setState(
-        Failure<AuthUser>(
-          ApiErrorHandler.getMessage(error),
-        ),
-      );
+      _setState(Failure<AuthUser>(ApiErrorHandler.getMessage(error)));
     }
   }
 
-  Future<void> signUp({
-    required String email,
-    required String password,
-  }) async {
+  Future<void> signUp({required String email, required String password}) async {
     _successMessage = null;
     _currentUser = null;
     _setState(const Loading<AuthUser>());
@@ -101,11 +91,7 @@ class AuthViewModel extends ChangeNotifier {
     } catch (error) {
       _currentUser = null;
 
-      _setState(
-        Failure<AuthUser>(
-          ApiErrorHandler.getMessage(error),
-        ),
-      );
+      _setState(Failure<AuthUser>(ApiErrorHandler.getMessage(error)));
     }
   }
 
@@ -128,14 +114,19 @@ class AuthViewModel extends ChangeNotifier {
       _currentUser = null;
       _isSessionChecked = false;
 
-      _setState(
-        Failure<AuthUser>(
-          ApiErrorHandler.getMessage(error),
-        ),
-      );
+      _setState(Failure<AuthUser>(ApiErrorHandler.getMessage(error)));
     }
   }
 
+  void onSessionExpired() {
+    // La sesión ya no es válida.
+    _currentUser = null;
+    _successMessage = null;
+    _isSessionChecked = true;
+
+    // Notificar a GoRouter para regresar al login.
+    _setState(const Initial<AuthUser>());
+  }
 
   Future<void> signOut() async {
     if (_isSigningOut) return;
@@ -154,15 +145,10 @@ class AuthViewModel extends ChangeNotifier {
       _currentUser = null;
       _successMessage = null;
 
-      _setState(
-        Failure<AuthUser>(
-          ApiErrorHandler.getMessage(error),
-        ),
-      );
+      _setState(Failure<AuthUser>(ApiErrorHandler.getMessage(error)));
     } finally {
       _isSigningOut = false;
       notifyListeners();
     }
   }
-
 }
