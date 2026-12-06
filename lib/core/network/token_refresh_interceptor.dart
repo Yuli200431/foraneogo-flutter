@@ -80,7 +80,17 @@ class TokenRefreshInterceptor extends Interceptor {
       );
 
       // Repetir la solicitud con el token actualizado.
-      final response = await dio.fetch<dynamic>(retryOptions);
+      final response = await dio.request<dynamic>(
+        retryOptions.path,
+        data: retryOptions.data,
+        queryParameters: retryOptions.queryParameters,
+        options: Options(
+          method: retryOptions.method,
+          headers: Map<String, dynamic>.from(retryOptions.headers),
+          extra: Map<String, dynamic>.from(retryOptions.extra),
+          responseType: retryOptions.responseType,
+        ),
+      );
 
       handler.resolve(response);
     } catch (_) {

@@ -32,31 +32,32 @@ class AuthInterceptor extends Interceptor {
         return;
       }
 
-      final requiresAuth =
-          options.extra['requiresAuth'] != false;
+      final requiresAuth = options.extra['requiresAuth'] != false;
 
-      // Eliminar cualquier cabecera de autorización previa.
-      options.headers.removeWhere(
-        (key, _) => key.toLowerCase() == 'authorization',
-      );
+      // Crear un mapa nuevo para evitar reutilizar
+      // la estructura interna de cabeceras de Dio.
+      final headers = <String, dynamic>{};
 
-      // Agregar el JWT únicamente cuando sea necesario.
+      for (final entry in options.headers.entries) {
+        if (entry.key.toLowerCase() != 'authorization') {
+          headers[entry.key] = entry.value;
+        }
+      }
+
+      // Agregar el token vigente.
       if (requiresAuth) {
         final token = await _secureStorage.getAccessToken();
 
         if (token != null && token.isNotEmpty) {
-          options.headers['Authorization'] = 'Bearer $token';
+          headers['Authorization'] = 'Bearer $token';
         }
       }
 
+      options.headers = headers;
+
       handler.next(options);
     } catch (error) {
-      handler.reject(
-        DioException(
-          requestOptions: options,
-          error: error,
-        ),
-      );
+      handler.reject(DioException(requestOptions: options, error: error));
     }
   }
 }
